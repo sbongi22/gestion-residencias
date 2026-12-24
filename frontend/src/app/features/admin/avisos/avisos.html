@@ -1,0 +1,191 @@
+<h1>Avisos</h1>
+<p class="texto-suave">
+  Elegí qué recordatorio mandar. Antes de enviarlo vas a ver la lista y podés destildar a quien no
+  corresponda. Cada persona recibe como máximo un aviso de cada tipo por día.
+</p>
+
+@if (resumen.hasValue()) {
+  @for (g of grupos(); track g.titulo) {
+    <h2 class="grupo-titulo">{{ g.titulo }}</h2>
+    <div class="tipos">
+      @for (r of g.tipos; track r.tipo) {
+        <button
+          type="button"
+          class="tipo"
+          [class.activo]="tipo() === r.tipo"
+          (click)="elegirTipo(r.tipo)"
+        >
+          <span class="cantidad">{{ r.cantidad }}</span>
+          <span class="titulo">{{ r.titulo }}</span>
+          <span class="descripcion">{{ descripcion[r.tipo] }}</span>
+        </button>
+      }
+    </div>
+  }
+} @else if (resumen.error()) {
+  <p class="mensaje-error">No se pudo cargar el resumen.</p>
+} @else {
+  <p class="texto-suave">Cargando…</p>
+}
+
+@if (tipo(); as t) {
+  <section class="seccion">
+    <h2>{{ etiquetaTipo[t] }}</h2>
+    @if (resultado()) {
+      <p class="exito" role="status">{{ resultado() }}</p>
+    }
+    @if (error()) {
+      <p class="mensaje-error" role="alert">{{ error() }}</p>
+    }
+
+    @if (destinatarios.hasValue()) {
+      @let lista = destinatarios.value();
+      @if (lista.length === 0) {
+        <p class="vacio panel">
+          No hay {{ paraDocentes() ? 'docentes' : 'residentes' }} con este pendiente.
+        </p>
+      } @else {
+        <div class="filtros filtros-avisos">
+          <input
+            type="search"
+            [placeholder]="
+              (paraDocentes() ? 'Docente' : 'Residente') + ' (apellido, nombre o correo)'
+            "
+            aria-label="Buscar"
+            [value]="buscar()"
+            (input)="buscar.set($any($event.target).value)"
+          />
+          <select
+            [attr.aria-label]="paraDocentes() ? 'Programa' : 'Especialidad'"
+            (change)="especialidad.set($any($event.target).value)"
+          >
+            <option value="" [selected]="especialidad() === ''">
+              {{ paraDocentes() ? 'Todos los programas' : 'Todas las especialidades' }}
+            </option>
+            @for (e of especialidades(); track e) {
+              <option [value]="e" [selected]="e === especialidad()">{{ e }}</option>
+            }
+          </select>
+        </div>
+        @if (visibles().length === 0) {
+          <p class="vacio panel">Nadie coincide con el filtro.</p>
+        } @else if (seleccionables().length > 0) {
+          <label class="casilla todos">
+            <input type="checkbox" [checked]="todosElegidos()" (change)="alternarTodos()" />
+            Tildar a todos los que se ven ({{ seleccionables().length }})
+          </label>
+        }
+        <table class="tabla-responsive" [style.display]="visibles().length === 0 ? 'none' : null">
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Elegir todos"
+                  [checked]="todosElegidos()"
+                  (change)="alternarTodos()"
+                />
+              </th>
+              <th>{{ paraDocentes() ? 'Docente' : 'Residente' }}</th>
+              <th>{{ paraDocentes() ? 'Programas' : 'Especialidad' }}</th>
+              <th>Pendiente</th>
+              <th>Último aviso</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of visibles(); track d.usuarioId) {
+              <tr [class.avisado]="d.avisadoHoy">
+                <td data-etiqueta="Avisar">
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Avisar a ' + d.apellidos + ', ' + d.nombres"
+                    [checked]="seleccion().has(d.usuarioId)"
+                    [disabled]="d.avisadoHoy"
+                    (change)="alternar(d.usuarioId)"
+                  />
+                </td>
+                <td [attr.data-etiqueta]="paraDocentes() ? 'Docente' : 'Residente'">
+                  <div class="persona">
+                    <a [routerLink]="['/usuarios', d.usuarioId]"
+                      >{{ d.apellidos }}, {{ d.nombres }}</a
+                    >
+                    <div class="ayuda-campo">{{ d.email }}</div>
+                  </div>
+                </td>
+                <td [attr.data-etiqueta]="paraDocentes() ? 'Programas' : 'Especialidad'">
+                  {{ d.especialidad ?? '—' }}
+                </td>
+                <td data-etiqueta="Pendiente">{{ d.pendiente }}</td>
+                <td data-etiqueta="Último aviso">
+                  {{ d.ultimoAviso | fechaHora }}
+                  @if (d.avisadoHoy) {
+                    <div class="ayuda-campo">Ya se le avisó hoy</div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="acciones enviar">
+          <button
+            class="boton"
+            (click)="enviar()"
+            [disabled]="enviando() || elegidos().length === 0"
+          >
+            {{
+              enviando()
+                ? 'Enviando…'
+                : 'Enviar aviso a ' +
+                  elegidos().length +
+                  (paraDocentes()
+                    ? elegidos().length === 1
+                      ? ' docente'
+                      : ' docentes'
+                    : elegidos().length === 1
+                      ? ' residente'
+                      : ' residentes')
+            }}
+          </button>
+        </div>
+      }
+    } @else if (destinatarios.isLoading()) {
+      <p class="texto-suave">Cargando…</p>
+    }
+  </section>
+}
+
+<section class="seccion">
+  <h2>Últimos avisos enviados</h2>
+  @if (historial.hasValue()) {
+    @if (historial.value().length === 0) {
+      <p class="vacio panel">Todavía no se envió ningún aviso.</p>
+    } @else {
+      <table class="tabla-responsive">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Aviso</th>
+            <th>Destinatario</th>
+            <th>Detalle</th>
+            <th>Enviado por</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of historial.value(); track a.id) {
+            <tr>
+              <td data-etiqueta="Fecha">{{ a.fecha | fechaHora }}</td>
+              <td data-etiqueta="Aviso">{{ etiquetaTipo[a.tipo] }}</td>
+              <td data-etiqueta="Destinatario">
+                {{ a.usuario.apellidos }}, {{ a.usuario.nombres }}
+              </td>
+              <td data-etiqueta="Detalle">{{ a.detalle ?? '—' }}</td>
+              <td data-etiqueta="Enviado por">
+                {{ a.enviadoPor.apellidos }}, {{ a.enviadoPor.nombres }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>

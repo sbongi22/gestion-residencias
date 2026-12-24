@@ -1,0 +1,10 @@
+ESPECIALIDAD;CARGO;APELLIDOS Y NOMBRES;DNI;MN;PF;CUIL;FECHA DE NACIMIENTO;;CORREO ELECTRÓNICO;TELEFÓNO;GÉNERO
+Clínica Médica;R1;Perez, Juan Ignacio;41.555.111;;;20-41555111-9;01/02/1999;;jiperez@ejemplo.com;11 5555-0001;M
+CLINICA MEDICA;R2;Mendez, Victoria;40.555.222;170111;;;15/07/1998;;vmendez@ejemplo.com;;F
+Cardiología;JR;Gomez, Martin;37.555.333;165432;;;20/10/1994;;mgomez@ejemplo.com;;M
+Nutrición;1°;Flores, Lucia Jazmin;35.555.444;150456;;;03/03/1992;;lflores@ejemplo.com;;F
+Dermatología;R1;Sosa, Carla;42.555.555;;;;12/12/2000;;csosa@ejemplo.com;;F
+Tocoginecología;R3;Rios, Ana Paula;39.555.666;;;;08/08/1997;;arios@ejemplo.com;;F
+Pediatría;R5;Lopez, Pedro;41.555.777;;;;05/05/1999;;plopez@ejemplo.com;;M
+Pediatría;R2;Benítez, Lucía;90000031;;;;09/01/2000;;benitez@ejemplo.com;;F
+Pediatría;R1;Sin Coma Nombre;41.555.888;;;;05/05/1999;;mal-correo;;X

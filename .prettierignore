@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+.angular
+backend/src/generated
+backend/prisma/migrations
+backend/prisma/seed-data/privilegios.json
+package-lock.json

@@ -1,0 +1,32 @@
+# Blueprint de Render: un solo servicio web (la API sirve también el frontend compilado).
+# La base de datos es externa (Neon): cargar DATABASE_URL a mano al crear el servicio.
+# Cada deploy aplica las migraciones y vuelve a cargar los datos de prueba (la demo queda como nueva).
+services:
+  - type: web
+    name: gestion-residencias
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run prisma:generate -w backend &&
+      npm run build &&
+      npm run db:migrate -w backend &&
+      npm run db:seed -w backend
+    startCommand: npm run start -w backend
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_PUBLICA
+        value: 'true'
+      - key: CONFIAR_EN_PROXY
+        value: 'true'
+      - key: MAIL_TRANSPORTE
+        value: DEMO

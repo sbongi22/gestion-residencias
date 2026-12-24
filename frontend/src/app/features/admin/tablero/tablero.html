@@ -1,0 +1,297 @@
+<div class="encabezado-pagina">
+  <h1>Tablero de seguimiento</h1>
+  @if (datos.hasValue()) {
+    <select
+      class="selector-turno"
+      aria-label="Turno de evaluación"
+      (change)="elegirTurno($any($event.target).value)"
+    >
+      <option value="" [selected]="turnoId() === null">Todos los turnos abiertos</option>
+      @for (t of datos.value().turnos; track t.id) {
+        <option [value]="t.id" [selected]="t.id === turnoId()">{{ t.nombre }}</option>
+      }
+    </select>
+  }
+</div>
+
+@if (error()) {
+  <p class="mensaje-error" role="alert">{{ error() }}</p>
+} @else if (datos.hasValue()) {
+  @let t = datos.value().totales;
+  <section class="indicadores" aria-label="Resumen">
+    <div class="grupo grupo-evaluaciones">
+      <h2>Evaluaciones de desempeño</h2>
+      <div class="tarjetas">
+        <a
+          class="indicador"
+          routerLink="/listado-evaluaciones"
+          [class.con-pendientes]="t.sinCargar > 0"
+        >
+          <strong>{{ t.sinCargar }}</strong>
+          <span>Sin cargar</span>
+        </a>
+        <a
+          class="indicador"
+          routerLink="/listado-evaluaciones"
+          [class.con-pendientes]="t.sinConformidad > 0"
+        >
+          <strong>{{ t.sinConformidad }}</strong>
+          <span>Docente cargó evaluación</span>
+        </a>
+        <a class="indicador" routerLink="/listado-evaluaciones">
+          <strong>{{ t.conformadas }}</strong>
+          <span>Cerradas</span>
+        </a>
+      </div>
+    </div>
+    <div class="grupo grupo-registros">
+      <h2>Registros</h2>
+      <div class="tarjetas">
+        <a
+          class="indicador"
+          routerLink="/listado-registros"
+          [class.con-pendientes]="t.registrosPendientes > 0"
+        >
+          <strong>{{ t.registrosPendientes }}</strong>
+          <span>A validar</span>
+        </a>
+      </div>
+    </div>
+    <div class="grupo grupo-privilegios">
+      <h2>Privilegios</h2>
+      <div class="tarjetas">
+        <a
+          class="indicador"
+          routerLink="/privilegios"
+          [class.con-pendientes]="t.fichasSinFirmar > 0"
+        >
+          <strong>{{ t.fichasSinFirmar }}</strong>
+          <span>Fichas sin firmar</span>
+        </a>
+        <a
+          class="indicador"
+          routerLink="/privilegios"
+          [class.con-pendientes]="t.matricesSinValidar > 0"
+        >
+          <strong>{{ t.matricesSinValidar }}</strong>
+          <span>Privilegios generales sin firmar</span>
+        </a>
+      </div>
+    </div>
+  </section>
+  <p class="ayuda-campo">
+    Las evaluaciones son
+    {{
+      datos.value().turno ? 'del ' + datos.value().turno!.nombre : 'de todos los turnos abiertos'
+    }}; lo demás es lo pendiente hoy. Todo se cuenta en el programa responsable (un R1 de
+    Cardiología suma en Clínica Médica). Para recordarles a residentes y docentes, usá
+    <a routerLink="/avisos">Avisos</a> o "Recordar" en la vista por docente.
+  </p>
+
+  <div class="barra">
+    <div class="chips" role="tablist">
+      <button
+        class="chip"
+        role="tab"
+        [class.activo]="vista() === 'programas'"
+        (click)="vista.set('programas')"
+      >
+        Por programa
+      </button>
+      <button
+        class="chip"
+        role="tab"
+        [class.activo]="vista() === 'docentes'"
+        (click)="vista.set('docentes')"
+      >
+        Por docente
+      </button>
+    </div>
+    <label class="casilla">
+      <input
+        type="checkbox"
+        [checked]="soloPendientes()"
+        (change)="soloPendientes.set($any($event.target).checked)"
+      />
+      Solo con pendientes
+    </label>
+  </div>
+
+  @if (vista() === 'programas') {
+    @if (programas().length === 0) {
+      <p class="vacio panel">No hay pendientes en ningún programa.</p>
+    } @else {
+      <table class="tabla-responsive tabla-tablero">
+        <thead>
+          <tr class="fila-grupos">
+            <th rowspan="2">Programa</th>
+            <th colspan="3" class="col-evaluaciones">Evaluaciones de desempeño</th>
+            <th rowspan="2">Registros a validar</th>
+            <th colspan="2" class="col-privilegios">Privilegios</th>
+          </tr>
+          <tr>
+            <th class="col-evaluaciones">Sin cargar</th>
+            <th class="col-evaluaciones">Docente cargó evaluación</th>
+            <th class="col-evaluaciones">Cerradas</th>
+            <th class="col-privilegios">Fichas sin firmar</th>
+            <th class="col-privilegios">Privilegios generales</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of programas(); track p.id) {
+            <tr>
+              <td data-etiqueta="Programa">
+                <div>
+                  <strong>{{ p.nombre }}</strong>
+                  @if (p.docentes.length) {
+                    <span class="docentes">{{ p.docentes.join(' · ') }}</span>
+                  }
+                </div>
+              </td>
+              @if (p.evaluaEnTurno) {
+                <td
+                  data-etiqueta="Evaluaciones sin cargar"
+                  class="col-evaluaciones"
+                  [class.numero-pendiente]="p.sinCargar > 0"
+                >
+                  {{ p.sinCargar }}
+                </td>
+                <td
+                  data-etiqueta="Docente cargó evaluación"
+                  class="col-evaluaciones"
+                  [class.numero-pendiente]="p.sinConformidad > 0"
+                >
+                  {{ p.sinConformidad }}
+                </td>
+                <td data-etiqueta="Evaluaciones cerradas" class="col-evaluaciones">
+                  {{ p.conformadas }}
+                </td>
+              } @else {
+                <td data-etiqueta="Evaluaciones" class="col-evaluaciones no-aplica" colspan="3">
+                  No se evalúa en este turno
+                </td>
+              }
+              <td
+                data-etiqueta="Registros a validar"
+                [class.numero-pendiente]="p.registrosPendientes > 0"
+              >
+                {{ p.registrosPendientes }}
+              </td>
+              <td
+                data-etiqueta="Fichas sin firmar"
+                class="col-privilegios"
+                [class.numero-pendiente]="p.fichasSinFirmar > 0"
+              >
+                {{ p.fichasSinFirmar }}
+              </td>
+              <td data-etiqueta="Privilegios generales" class="col-privilegios">
+                @switch (p.matriz) {
+                  @case ('VALIDADA') {
+                    <span class="estado estado-ok">Firmados</span>
+                  }
+                  @case ('BORRADOR') {
+                    <span class="estado estado-pendiente">Sin firmar</span>
+                  }
+                  @default {
+                    <span class="estado estado-inactivo">Sin cargar</span>
+                  }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else {
+    @if (docentes().length === 0) {
+      <p class="vacio panel">Ningún docente tiene pendientes.</p>
+    } @else {
+      <table class="tabla-responsive tabla-tablero">
+        <thead>
+          <tr>
+            <th>Docente</th>
+            <th>Programas</th>
+            <th class="col-evaluaciones">Evaluaciones sin cargar</th>
+            <th>Registros a validar</th>
+            <th class="col-privilegios">Privilegios generales sin firmar</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of docentes(); track d.id) {
+            <tr>
+              <td data-etiqueta="Docente">
+                <div>
+                  <strong>{{ d.nombre }}</strong>
+                  @if (d.esJefeDeResidentes) {
+                    <span class="estado estado-inactivo">JR</span>
+                  }
+                </div>
+              </td>
+              <td data-etiqueta="Programas">
+                <div>{{ d.programas.join(', ') }}</div>
+              </td>
+              <td
+                data-etiqueta="Evaluaciones sin cargar"
+                class="col-evaluaciones"
+                [class.numero-pendiente]="d.sinCargar > 0"
+              >
+                <div>
+                  {{ d.sinCargar }}
+                  @if (d.sinCargar > 0) {
+                    <a
+                      class="recordar"
+                      routerLink="/avisos"
+                      [queryParams]="{ tipo: 'DOCENTE_EVALUACIONES', usuario: d.id }"
+                      >Recordar</a
+                    >
+                  }
+                </div>
+              </td>
+              @if (d.esJefeDeResidentes) {
+                <td data-etiqueta="Registros y privilegios" class="no-aplica" colspan="2">
+                  El JR no valida
+                </td>
+              } @else {
+                <td
+                  data-etiqueta="Registros a validar"
+                  [class.numero-pendiente]="d.registrosPendientes > 0"
+                >
+                  <div>
+                    {{ d.registrosPendientes }}
+                    @if (d.registrosPendientes > 0) {
+                      <a
+                        class="recordar"
+                        routerLink="/avisos"
+                        [queryParams]="{ tipo: 'DOCENTE_REGISTROS', usuario: d.id }"
+                        >Recordar</a
+                      >
+                    }
+                  </div>
+                </td>
+                <td
+                  data-etiqueta="Privilegios generales sin firmar"
+                  class="col-privilegios"
+                  [class.numero-pendiente]="d.matricesSinValidar > 0"
+                >
+                  <div>
+                    {{ d.matricesSinValidar }}
+                    @if (d.matricesSinValidar > 0) {
+                      <a
+                        class="recordar"
+                        routerLink="/avisos"
+                        [queryParams]="{ tipo: 'DOCENTE_PRIVILEGIOS', usuario: d.id }"
+                        >Recordar</a
+                      >
+                    }
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+} @else {
+  <p class="texto-suave">Cargando…</p>
+}

@@ -1,0 +1,199 @@
+<a [routerLink]="['/evaluaciones']" [queryParams]="{ turno: periodoId() }" class="volver"
+  >← Evaluaciones</a
+>
+
+@if (datos.hasValue()) {
+  @let d = datos.value();
+  <h1>{{ d.turno.nombre }}</h1>
+
+  <section class="panel">
+    <h2 class="subtitulo">Datos del residente</h2>
+    <dl class="datos">
+      <div>
+        <dt>Programa</dt>
+        <dd>{{ d.programa }}</dd>
+      </div>
+      <div>
+        <dt>Nº de documento</dt>
+        <dd>{{ d.residente.numeroDocumento }}</dd>
+      </div>
+      <div>
+        <dt>Apellido</dt>
+        <dd>{{ d.residente.apellidos }}</dd>
+      </div>
+      <div>
+        <dt>Nombres</dt>
+        <dd>{{ d.residente.nombres }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  @if (!d.editable) {
+    @if (d.evaluacion) {
+      <p class="aviso">
+        @switch (d.evaluacion.estado) {
+          @case ('DOCENTE_CARGO_EVALUACION') {
+            La evaluación ya fue enviada y espera la conformidad del residente. Para corregirla,
+            pedile a Docencia que habilite la reedición.
+          }
+          @case ('EVALUACION_CERRADA') {
+            El residente ya dio su conformidad: la evaluación está cerrada.
+          }
+          @default {
+            Las evaluaciones se cargan de la más vieja a la más nueva: primero completá la del
+            {{ d.bloqueadaPor }}.
+          }
+        }
+      </p>
+      <div class="panel">
+        <app-vista-evaluacion [evaluacion]="d.evaluacion" />
+      </div>
+    } @else {
+      <p class="aviso">
+        Las evaluaciones se cargan de la más vieja a la más nueva: primero completá la del
+        {{ d.bloqueadaPor }}.
+      </p>
+    }
+  } @else {
+    @if (d.evaluacion?.reaperturas?.length) {
+      <p class="aviso">Docencia habilitó la reedición: {{ d.evaluacion!.reaperturas[0].motivo }}</p>
+    }
+
+    <div class="criterios">
+      @for (c of d.criterios; track c.id) {
+        <section class="criterio" [class.respondido]="respondido(c)">
+          <div class="encabezado">
+            <span class="titulo">{{ c.numero }}. {{ c.titulo }}</span>
+            @if (c.tipo === 'ESCALA') {
+              @if (opcionElegida(c); as o) {
+                <span class="elegida">{{ o.letra }} · {{ o.puntos }}</span>
+              } @else {
+                <span class="sin-responder">Sin responder</span>
+              }
+            } @else {
+              <span [class]="realizado(c) ? 'elegida' : 'sin-responder'">
+                {{
+                  realizado(c) === 'SI'
+                    ? 'Realizados'
+                    : realizado(c) === 'NO'
+                      ? 'No realizados'
+                      : 'Sin responder'
+                }}
+              </span>
+            }
+          </div>
+          <div class="cuerpo">
+            @if (c.descripcion) {
+              <p class="descripcion">{{ c.descripcion }}</p>
+            }
+            <label class="solo-lectores" [for]="'c-' + c.id"
+              >Respuesta del criterio {{ c.numero }}</label
+            >
+            @if (c.tipo === 'ESCALA') {
+              <select [id]="'c-' + c.id" (change)="elegirOpcion(c, $any($event.target).value)">
+                <option value="">Seleccione una respuesta</option>
+                @for (o of c.opciones; track o.id) {
+                  <option [value]="o.id" [selected]="opcionElegida(c)?.id === o.id">
+                    {{ o.letra }}) {{ o.descripcion }} ({{ o.puntos }}
+                    {{ o.puntos === 1 ? 'pto.' : 'ptos.' }})
+                  </option>
+                }
+              </select>
+              @if (opcionElegida(c); as o) {
+                <p class="texto-opcion">
+                  <strong>{{ o.letra }})</strong> {{ o.descripcion }}
+                </p>
+              }
+            } @else {
+              <select [id]="'c-' + c.id" (change)="elegirRealizado(c, $any($event.target).value)">
+                <option value="" [selected]="realizado(c) === ''">Seleccione una respuesta</option>
+                <option value="SI" [selected]="realizado(c) === 'SI'">Realizados</option>
+                <option value="NO" [selected]="realizado(c) === 'NO'">No realizados</option>
+              </select>
+            }
+          </div>
+        </section>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="fortalezas">Fortalezas *</label>
+      <textarea
+        id="fortalezas"
+        rows="3"
+        maxlength="4000"
+        [value]="fortalezas()"
+        (input)="fortalezas.set($any($event.target).value)"
+      ></textarea>
+    </div>
+    <div class="campo">
+      <label for="debilidades">Debilidades *</label>
+      <textarea
+        id="debilidades"
+        rows="3"
+        maxlength="4000"
+        [value]="debilidades()"
+        (input)="debilidades.set($any($event.target).value)"
+      ></textarea>
+    </div>
+    <div class="campo">
+      <label for="plan">Plan de mejoras *</label>
+      <textarea
+        id="plan"
+        rows="3"
+        maxlength="4000"
+        [value]="planMejoras()"
+        (input)="planMejoras.set($any($event.target).value)"
+      ></textarea>
+    </div>
+
+    @if (faltan().length > 0) {
+      <div class="mensaje-error" role="alert">
+        Para enviar la evaluación falta responder:
+        <ul>
+          @for (f of faltan(); track f) {
+            <li>{{ f }}</li>
+          }
+        </ul>
+      </div>
+    } @else if (error()) {
+      <p class="mensaje-error" role="alert">{{ error() }}</p>
+    }
+    @if (mensaje()) {
+      <p class="exito" role="status">{{ mensaje() }}</p>
+    }
+
+    <div class="barra-envio">
+      <div class="puntaje" aria-live="polite">
+        <span
+          >Puntaje total: <strong>{{ puntaje() }}</strong> / {{ puntajeMaximo() }}</span
+        >
+        <span class="ayuda-campo">{{ respondidos() }} de {{ d.criterios.length }} criterios</span>
+      </div>
+      <div class="acciones botones-envio">
+        <button class="boton-secundario" (click)="guardar(false)" [disabled]="guardando()">
+          Guardar borrador
+        </button>
+        <button class="boton" (click)="pedirEnvio()" [disabled]="guardando()">
+          Enviar evaluación
+        </button>
+      </div>
+    </div>
+
+    <dialog #confirmacion>
+      <h2>¿Enviar la evaluación?</h2>
+      <p>
+        Puntaje total: <strong>{{ puntaje() }}</strong> de {{ puntajeMaximo() }}. Una vez enviada no
+        la podés modificar; el residente la va a leer y dar su conformidad.
+      </p>
+      <div class="acciones">
+        <button class="boton" (click)="guardar(true)" [disabled]="guardando()">Enviar</button>
+        <button class="boton-secundario" (click)="cerrarConfirmacion()">Volver</button>
+      </div>
+    </dialog>
+  }
+} @else if (datos.error()) {
+  <p class="mensaje-error">{{ errorCarga() }}</p>
+} @else {
+  <p class="texto-suave">Cargando…</p>
+}

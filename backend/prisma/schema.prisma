@@ -1,0 +1,809 @@
+// =============================================================================
+// Sistema de Gestión de Residencias y Fellowships — proyecto de portfolio
+// Prisma 7 · PostgreSQL
+//
+// Convenciones:
+// - Nombres de modelos y campos en español, camelCase; tablas en snake_case (@@map).
+// - Años de cursada como texto: "1".."n" o "JR" (mismo formato que privilegios.json).
+//   Se valida en la capa de servicios (AnioCursadaVO) contra duracionAnios y
+//   tieneJefeResidentes del programa.
+// - Fechas sin hora (inicio/fin, fecha de registro, nacimiento) usan @db.Date.
+// - Las reglas "uno solo activo" usan índices únicos parciales (preview
+//   feature partialIndexes de Prisma 7).
+// =============================================================================
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+  // La URL se toma de DATABASE_URL en prisma.config.ts (Prisma 7).
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum Rol {
+  ADMIN
+  DOCENTE
+  RESIDENTE
+}
+
+enum Genero {
+  FEMENINO
+  MASCULINO
+}
+
+enum TipoDocumento {
+  DNI
+  PASAPORTE
+  OTRO
+}
+
+enum TipoTokenAcceso {
+  ACTIVACION
+  RECUPERACION
+}
+
+enum TipoPrograma {
+  RESIDENCIA_BASICA
+  RESIDENCIA_POSTBASICA
+  FELLOWSHIP
+}
+
+enum EstadoInscripcion {
+  ACTIVA
+  EGRESADO
+  BAJA
+}
+
+enum EstadoCiclo {
+  EN_PREPARACION
+  ACTIVO
+  CERRADO
+}
+
+enum TipoCampo {
+  NUMERO
+  TEXTO
+  TEXTO_LARGO
+  DESPLEGABLE
+  SI_NO
+}
+
+enum EstadoRegistro {
+  PENDIENTE // "A validar por docente"
+  VALIDADO
+}
+
+enum TipoCriterio {
+  ESCALA // A–E, suma puntos
+  REALIZADO // Realizado / No realizado, no suma
+}
+
+enum AlcanceTurno {
+  RESIDENCIAS // básicas y postbásicas (incluye JR): feb, may, ago, nov
+  FELLOWSHIPS // feb y jul
+}
+
+enum EstadoEvaluacion {
+  NO_CARGADA
+  DOCENTE_CARGO_EVALUACION
+  EVALUACION_CERRADA
+}
+
+enum EstadoMatriz {
+  BORRADOR
+  VALIDADA
+}
+
+enum EstadoFicha {
+  PENDIENTE_FIRMA
+  FIRMADA
+  REEMPLAZADA
+}
+
+enum TipoAviso {
+  ACTIVACION // nunca ingresó: se reenvía el enlace de activación
+  EVALUACIONES // evaluaciones esperando su conformidad
+  PRIVILEGIOS // ficha de privilegios sin firmar
+  DOCENTE_EVALUACIONES // docente: evaluaciones del turno sin cargar
+  DOCENTE_REGISTROS // docente: registros a validar
+  DOCENTE_PRIVILEGIOS // docente: privilegios generales sin firmar (matriz en borrador)
+}
+
+enum FormatoFecha {
+  LETRAS // "1° de septiembre de 2026"
+  NUMERICO // "01/09/2026"
+}
+
+// -----------------------------------------------------------------------------
+// Usuarios y acceso
+// -----------------------------------------------------------------------------
+
+model Usuario {
+  id                  Int           @id @default(autoincrement())
+  tipoDocumento       TipoDocumento
+  numeroDocumento     String        @unique // login, sin puntos
+  apellidos           String
+  nombres             String
+  apellidoElegido     String?
+  nombreElegido       String?
+  genero              Genero
+  tratamiento         String // Dr. / Dra. / Lic. / Bioq. / otro
+  matriculaNacional   String?
+  numeroProfesional   String? // PF: número de profesional del hospital
+  cuil                String? // 20-12345678-3
+  fechaNacimiento     DateTime      @db.Date
+  nacionalidad        String
+  email               String
+  telefono            String?
+  foto                String?
+  activo              Boolean       @default(true) // baja lógica
+  passwordHash        String? // null hasta que activa la cuenta
+  activadoEn          DateTime?
+  ultimoRolActivo     Rol? // perfil con el que vuelve a entrar (el último que eligió)
+  ultimoAcceso        DateTime?
+  creadoEn            DateTime      @default(now())
+  actualizadoEn       DateTime      @updatedAt
+
+  roles                  UsuarioRol[]
+  tokens                 TokenAcceso[]
+  programasComoDocente   ProgramaDocente[]
+  inscripciones          Inscripcion[]
+  registrosRevisados     RegistroProcedimiento[] @relation("RegistroRevisor")
+  evaluacionesHechas     Evaluacion[]            @relation("EvaluacionEvaluador")
+  reaperturasHabilitadas ReaperturaEvaluacion[]
+  constanciasEmitidas    Constancia[]            @relation("ConstanciaEmisor")
+  constancias            Constancia[]            @relation("ConstanciaResidente")
+  registros              RegistroProcedimiento[] @relation("RegistroResidente")
+  matricesValidadas      MatrizPrivilegios[]     @relation("MatrizValidador")
+  fichasCreadas          FichaPrivilegios[]      @relation("FichaCreador")
+  correos                CorreoEnviado[]
+  avisosRecibidos        Aviso[]                 @relation("AvisoDestinatario")
+  avisosEnviados         Aviso[]                 @relation("AvisoEmisor")
+  auditorias             Auditoria[]
+
+  @@index([email])
+  @@index([apellidos, nombres])
+  @@map("usuario")
+}
+
+model UsuarioRol {
+  id          Int     @id @default(autoincrement())
+  usuarioId   Int
+  rol         Rol
+  esPrincipal Boolean @default(false)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, rol])
+  // Un solo rol principal por usuario (índice único parcial)
+  @@unique([usuarioId], map: "usuario_rol_principal_unico", where: raw("\"esPrincipal\""))
+  @@map("usuario_rol")
+}
+
+model TokenAcceso {
+  id        Int             @id @default(autoincrement())
+  usuarioId Int
+  tipo      TipoTokenAcceso
+  tokenHash String          @unique // SHA-256 del token; el token plano solo viaja en el mail
+  expiraEn  DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime        @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, tipo])
+  @@map("token_acceso")
+}
+
+// -----------------------------------------------------------------------------
+// Programas, docentes, ciclos e inscripciones
+// -----------------------------------------------------------------------------
+
+model Programa {
+  id                     Int          @id @default(autoincrement())
+  nombre                 String
+  tipo                   TipoPrograma
+  duracionAnios          Int
+  tieneJefeResidentes    Boolean      @default(false) // habilita el año "JR"
+  servicio               String? // "Servicio" del PDF de privilegios
+  programaBaseId         Int? // ej. Cardiología -> Clínica Médica
+  aniosEnProgramaBase    Int          @default(1)
+  denominacionConstancia String // "el Programa de Residencias Médicas del Servicio de ..."
+  plantillaRegistroId    Int? // null => se usa la plantilla General
+  activo                 Boolean      @default(true)
+  creadoEn               DateTime     @default(now())
+  actualizadoEn          DateTime     @updatedAt
+
+  programaBase       Programa?          @relation("ProgramaBase", fields: [programaBaseId], references: [id])
+  programasDerivados Programa[]         @relation("ProgramaBase")
+  plantillaRegistro  PlantillaRegistro? @relation(fields: [plantillaRegistroId], references: [id])
+
+  docentes                    ProgramaDocente[]
+  inscripciones               Inscripcion[]
+  registrosComoResponsable    RegistroProcedimiento[] @relation("RegistroProgramaResponsable")
+  evaluacionesComoResponsable Evaluacion[]            @relation("EvaluacionProgramaResponsable")
+  matrices                    MatrizPrivilegios[]
+
+  // Enfermedades Infecciosas existe como básica y como postbásica.
+  @@unique([nombre, tipo])
+  @@map("programa")
+}
+
+model ProgramaDocente {
+  programaId Int
+  docenteId  Int
+  desde      DateTime @default(now())
+
+  programa Programa @relation(fields: [programaId], references: [id], onDelete: Cascade)
+  docente  Usuario  @relation(fields: [docenteId], references: [id], onDelete: Cascade)
+
+  @@id([programaId, docenteId])
+  @@index([docenteId])
+  @@map("programa_docente")
+}
+
+model CicloLectivo {
+  id          Int         @id @default(autoincrement())
+  nombre      String      @unique // "2026-2027"
+  fechaInicio DateTime    @db.Date // por defecto 1/9, editable (MSAL)
+  fechaFin    DateTime    @db.Date // por defecto 31/8, editable
+  estado      EstadoCiclo @default(EN_PREPARACION)
+  creadoEn    DateTime    @default(now())
+  cerradoEn   DateTime?
+
+  inscripcionesIngreso Inscripcion[]
+  fichas               FichaPrivilegios[]
+
+  // Un solo ciclo ACTIVO (índice único parcial)
+  @@unique([estado], map: "ciclo_lectivo_activo_unico", where: raw("estado = 'ACTIVO'"))
+  @@map("ciclo_lectivo")
+}
+
+model Inscripcion {
+  id               Int               @id @default(autoincrement())
+  residenteId      Int
+  programaId       Int
+  cicloIngresoId   Int?
+  cohorte          Int // año de ingreso, ej. 2025
+  fechaInicio      DateTime          @db.Date
+  fechaFinPrevista DateTime          @db.Date // obligatoria: se usa en la constancia en curso
+  fechaFinReal     DateTime?         @db.Date // al egresar o dar de baja
+  anioActual       String // "1".."n" | "JR"
+  estado           EstadoInscripcion @default(ACTIVA)
+  motivoBaja       String?
+  // Marcado por Docencia cerca del fin del ciclo: al iniciar el próximo pasa a JR
+  proximoJR        Boolean           @default(false)
+  creadoEn         DateTime          @default(now())
+  actualizadoEn    DateTime          @updatedAt
+
+  residente    Usuario       @relation(fields: [residenteId], references: [id])
+  programa     Programa      @relation(fields: [programaId], references: [id])
+  cicloIngreso CicloLectivo? @relation(fields: [cicloIngresoId], references: [id])
+
+  registros    RegistroProcedimiento[]
+  actividades  ActividadAcademica[]
+  evaluaciones Evaluacion[]
+  constancias  Constancia[]
+  fichas       FichaPrivilegios[]
+
+  // Una sola inscripción ACTIVA por residente (índice único parcial)
+  @@unique([residenteId], map: "inscripcion_activa_unica", where: raw("estado = 'ACTIVA'"))
+  @@index([residenteId])
+  @@index([programaId, estado])
+  @@map("inscripcion")
+}
+
+// -----------------------------------------------------------------------------
+// Registro de procedimientos (formulario dinámico)
+// -----------------------------------------------------------------------------
+
+model PlantillaRegistro {
+  id            Int             @id @default(autoincrement())
+  nombre        String          @unique // "General", "Terapia Intensiva", ...
+  descripcion   String?
+  esGeneral     Boolean         @default(false) // se asigna a programas sin plantilla propia
+  duplicadaDeId Int?
+  activa        Boolean         @default(true)
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  duplicadaDe PlantillaRegistro?  @relation("PlantillaDuplicada", fields: [duplicadaDeId], references: [id])
+  duplicados  PlantillaRegistro[] @relation("PlantillaDuplicada")
+
+  secciones SeccionRegistro[]
+  programas Programa[]
+  registros RegistroProcedimiento[]
+
+  // Una sola plantilla General (índice único parcial)
+  @@unique([esGeneral], map: "plantilla_registro_general_unica", where: raw("\"esGeneral\""))
+  @@map("plantilla_registro")
+}
+
+model SeccionRegistro {
+  id          Int     @id @default(autoincrement())
+  plantillaId Int
+  titulo      String
+  orden       Int
+  activa      Boolean @default(true)
+
+  plantilla PlantillaRegistro @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
+  campos    CampoRegistro[]
+
+  @@index([plantillaId, orden])
+  @@map("seccion_registro")
+}
+
+model CampoRegistro {
+  id               Int       @id @default(autoincrement())
+  seccionId        Int
+  clave            String // identificador estable dentro de la plantilla (ej. "tipo_procedimiento")
+  etiqueta         String
+  tipo             TipoCampo
+  obligatorio      Boolean   @default(false)
+  sensible         Boolean   @default(false) // dato de salud (Ley 25.326): no va a listados ni exportaciones masivas
+  esProcedimiento  Boolean   @default(true) // cuenta para "al menos un procedimiento completado" (Observaciones = false)
+  ayuda            String? // texto del ícono "?"
+  opciones         Json? // string[] para DESPLEGABLE
+  orden            Int
+  activo           Boolean   @default(true) // versionado: se desactiva en vez de borrarse
+  // Visibilidad condicional: se muestra solo si el campo condicionante tiene uno de esos valores.
+  condicionCampoId Int?
+  condicionValores String[]  @default([])
+  creadoEn         DateTime  @default(now())
+
+  seccion            SeccionRegistro @relation(fields: [seccionId], references: [id], onDelete: Cascade)
+  condicionCampo     CampoRegistro?  @relation("CampoCondicion", fields: [condicionCampoId], references: [id])
+  camposDependientes CampoRegistro[] @relation("CampoCondicion")
+  valores            ValorRegistro[]
+
+  @@unique([seccionId, clave])
+  @@index([seccionId, orden])
+  @@map("campo_registro")
+}
+
+model RegistroProcedimiento {
+  id                    Int            @id @default(autoincrement())
+  residenteId           Int // desnormalizado para numerar por residente
+  numero                Int // "Registro Nº": correlativo por residente (1, 2, 3...)
+  inscripcionId         Int
+  plantillaId           Int // plantilla usada al cargarlo (en R1 con programa base: la del programa base)
+  programaResponsableId Int // foto del programa responsable al momento de la carga
+  anioCursado           String
+  fechaDesde            DateTime       @db.Date // "Fecha de registro"
+  fechaHasta            DateTime?      @db.Date // opcional, para cargar un período
+  estado                EstadoRegistro @default(PENDIENTE)
+  revisadoPorId         Int? // docente que lo validó
+  fechaRevision         DateTime?
+  creadoEn              DateTime       @default(now())
+  actualizadoEn         DateTime       @updatedAt
+
+  residente           Usuario           @relation("RegistroResidente", fields: [residenteId], references: [id])
+  inscripcion         Inscripcion       @relation(fields: [inscripcionId], references: [id])
+  plantilla           PlantillaRegistro @relation(fields: [plantillaId], references: [id])
+  programaResponsable Programa          @relation("RegistroProgramaResponsable", fields: [programaResponsableId], references: [id])
+  revisadoPor         Usuario?          @relation("RegistroRevisor", fields: [revisadoPorId], references: [id])
+  valores             ValorRegistro[]
+
+  // Número asignado en el service dentro de una transacción (max + 1 con bloqueo del residente).
+  @@unique([residenteId, numero])
+  @@index([inscripcionId, estado])
+  @@index([programaResponsableId, estado])
+  @@map("registro_procedimiento")
+}
+
+model ValorRegistro {
+  id         Int    @id @default(autoincrement())
+  registroId Int
+  campoId    Int
+  valor      String // se interpreta según CampoRegistro.tipo (Strategy)
+
+  registro RegistroProcedimiento @relation(fields: [registroId], references: [id], onDelete: Cascade)
+  campo    CampoRegistro         @relation(fields: [campoId], references: [id])
+
+  @@unique([registroId, campoId])
+  @@map("valor_registro")
+}
+
+// -----------------------------------------------------------------------------
+// Actividades académicas
+// -----------------------------------------------------------------------------
+
+model TipoActividad {
+  id     Int     @id @default(autoincrement())
+  nombre String  @unique
+  orden  Int     @default(0)
+  activo Boolean @default(true)
+
+  actividades ActividadAcademica[]
+
+  @@map("tipo_actividad")
+}
+
+model TipoAsistencia {
+  id           Int     @id @default(autoincrement())
+  nombre       String  @unique
+  orden        Int     @default(0)
+  esPorDefecto Boolean @default(false) // "No aplica"
+  activo       Boolean @default(true)
+
+  actividades ActividadAcademica[]
+
+  @@map("tipo_asistencia")
+}
+
+model ActividadAcademica {
+  id               Int      @id @default(autoincrement())
+  inscripcionId    Int
+  tipoActividadId  Int
+  tipoAsistenciaId Int
+  fechaEvento      DateTime @db.Date
+  titulo           String?
+  lugar            String?
+  comentarios      String?
+  creadoEn         DateTime @default(now())
+
+  inscripcion    Inscripcion    @relation(fields: [inscripcionId], references: [id])
+  tipoActividad  TipoActividad  @relation(fields: [tipoActividadId], references: [id])
+  tipoAsistencia TipoAsistencia @relation(fields: [tipoAsistenciaId], references: [id])
+
+  @@index([inscripcionId, fechaEvento])
+  @@map("actividad_academica")
+}
+
+// -----------------------------------------------------------------------------
+// Evaluaciones de desempeño
+// -----------------------------------------------------------------------------
+
+model PlantillaEvaluacion {
+  id       Int      @id @default(autoincrement())
+  nombre   String // "EVALUACIÓN DEL DESEMPEÑO – RESIDENCIAS"
+  version  String // "2026"
+  activa   Boolean  @default(true)
+  creadoEn DateTime @default(now())
+
+  criterios    CriterioEvaluacion[]
+  evaluaciones Evaluacion[]
+
+  @@unique([nombre, version])
+  @@map("plantilla_evaluacion")
+}
+
+model CriterioEvaluacion {
+  id          Int          @id @default(autoincrement())
+  plantillaId Int
+  numero      String // "1".."9", "9.1"
+  titulo      String
+  descripcion String
+  tipo        TipoCriterio
+  orden       Int
+
+  plantilla  PlantillaEvaluacion @relation(fields: [plantillaId], references: [id], onDelete: Cascade)
+  opciones   OpcionCriterio[]
+  respuestas RespuestaCriterio[]
+
+  @@unique([plantillaId, numero])
+  @@map("criterio_evaluacion")
+}
+
+model OpcionCriterio {
+  id          Int    @id @default(autoincrement())
+  criterioId  Int
+  letra       String // A..E
+  descripcion String
+  puntos      Int // A=1 ... E=5
+
+  criterio   CriterioEvaluacion  @relation(fields: [criterioId], references: [id], onDelete: Cascade)
+  respuestas RespuestaCriterio[]
+
+  @@unique([criterioId, letra])
+  @@map("opcion_criterio")
+}
+
+/// Turnos fijos: residencias en febrero, mayo, agosto y noviembre; fellowships en febrero y julio.
+/// Se abren el día 1 del mes y no se cierran nunca (hay evaluaciones que se cargan con mucho atraso).
+model PeriodoEvaluacion {
+  id            Int          @id @default(autoincrement())
+  mes           Int // 2, 5, 8, 11 (residencias) o 2, 7 (fellowships)
+  nombre        String // "Turno Noviembre 2026 - Residentes"
+  anioAcademico Int
+  alcance       AlcanceTurno
+  fechaInicio   DateTime     @db.Date // día 1 del mes: desde ahí los docentes lo ven
+  creadoEn      DateTime     @default(now())
+
+  evaluaciones Evaluacion[]
+
+  @@unique([anioAcademico, alcance, mes])
+  @@index([fechaInicio])
+  @@map("periodo_evaluacion")
+}
+
+model Evaluacion {
+  id                    Int              @id @default(autoincrement()) // "Nº de evaluación"
+  inscripcionId         Int
+  periodoId             Int
+  plantillaId           Int
+  programaResponsableId Int // foto: qué programa era responsable en ese turno
+  evaluadorId           Int? // docente que la cargó
+  anioCursado           String
+  fortalezas            String?
+  debilidades           String?
+  planMejoras           String?
+  observacionResidente  String? // obligatoria para cerrar: funciona como conformidad
+  puntajeTotal          Int? // calculado en el backend (máx. 40)
+  estado                EstadoEvaluacion @default(NO_CARGADA)
+  fechaEnvio            DateTime?
+  fechaConformidad      DateTime?
+  fechaImpresion        DateTime? // primera vez que Docencia la imprimió (solo cerradas, para el legajo)
+  creadoEn              DateTime         @default(now())
+  actualizadoEn         DateTime         @updatedAt
+
+  inscripcion         Inscripcion            @relation(fields: [inscripcionId], references: [id])
+  periodo             PeriodoEvaluacion      @relation(fields: [periodoId], references: [id])
+  plantilla           PlantillaEvaluacion    @relation(fields: [plantillaId], references: [id])
+  programaResponsable Programa               @relation("EvaluacionProgramaResponsable", fields: [programaResponsableId], references: [id])
+  evaluador           Usuario?               @relation("EvaluacionEvaluador", fields: [evaluadorId], references: [id])
+  respuestas          RespuestaCriterio[]
+  reaperturas         ReaperturaEvaluacion[]
+
+  @@unique([inscripcionId, periodoId]) // una sola evaluación por inscripción y turno
+  @@index([programaResponsableId, periodoId, estado])
+  @@map("evaluacion")
+}
+
+model RespuestaCriterio {
+  id           Int      @id @default(autoincrement())
+  evaluacionId Int
+  criterioId   Int
+  opcionId     Int? // criterios ESCALA
+  realizado    Boolean? // criterios REALIZADO
+
+  evaluacion Evaluacion         @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
+  criterio   CriterioEvaluacion @relation(fields: [criterioId], references: [id])
+  opcion     OpcionCriterio?    @relation(fields: [opcionId], references: [id])
+
+  @@unique([evaluacionId, criterioId])
+  @@map("respuesta_criterio")
+}
+
+// Historial de reaperturas (además de la auditoría): solo desde DOCENTE_CARGO_EVALUACION.
+model ReaperturaEvaluacion {
+  id              Int      @id @default(autoincrement())
+  evaluacionId    Int
+  habilitadaPorId Int
+  motivo          String
+  fecha           DateTime @default(now())
+
+  evaluacion    Evaluacion @relation(fields: [evaluacionId], references: [id], onDelete: Cascade)
+  habilitadaPor Usuario    @relation(fields: [habilitadaPorId], references: [id])
+
+  @@index([evaluacionId])
+  @@map("reapertura_evaluacion")
+}
+
+// -----------------------------------------------------------------------------
+// Constancias y configuración institucional
+// -----------------------------------------------------------------------------
+
+model Constancia {
+  id            Int      @id @default(autoincrement())
+  residenteId   Int // desnormalizado para numerar por residente
+  numero        Int // correlativo por residente
+  inscripcionId Int
+  emitidaPorId  Int // el propio residente o un admin
+  fechaEmision  DateTime @default(now())
+  contenido     String // texto final renderizado (foto fija, permite re-imprimir igual)
+  // Foto del firmante al emitirla: si cambia el jefe/a, la constancia se re-imprime igual
+  firmante      String
+  cargoFirmante String
+
+  residente   Usuario     @relation("ConstanciaResidente", fields: [residenteId], references: [id])
+  inscripcion Inscripcion @relation(fields: [inscripcionId], references: [id])
+  emitidaPor  Usuario     @relation("ConstanciaEmisor", fields: [emitidaPorId], references: [id])
+
+  @@unique([residenteId, numero])
+  @@index([inscripcionId])
+  @@map("constancia")
+}
+
+// Singleton (id = 1).
+model ConfiguracionInstitucional {
+  id                     Int          @id @default(1)
+  nombreInstitucion      String       @default("Hospital Universitario Demo")
+  nombreDepartamento     String       @default("Departamento de Docencia")
+  ciudadEmision          String       @default("Buenos Aires")
+  nombreJefeDocencia     String
+  cargoJefeDocencia      String       @default("Jefe del Departamento de Docencia")
+  firmaJefeDocenciaPath  String? // imagen de firma (ficticia en la demo)
+  logoPrincipalPath      String       @default("assets/logo.png")
+  logoAcreditacionPath   String       @default("assets/logo-encabezado.png")
+  piePaginaTexto         String // teléfonos, dirección
+  formatoFechaConstancia FormatoFecha @default(LETRAS)
+  plantillaConstancia    String // texto con variables {tratamiento}, {apellido}, {verbo}, ...
+  actualizadoEn          DateTime     @updatedAt
+
+  @@map("configuracion_institucional")
+}
+
+// -----------------------------------------------------------------------------
+// Privilegios (niveles de autonomía)
+// -----------------------------------------------------------------------------
+
+model MatrizPrivilegios {
+  id               Int          @id @default(autoincrement())
+  programaId       Int
+  version          Int          @default(1)
+  estado           EstadoMatriz @default(BORRADOR)
+  anios            String[] // columnas: ["1","2","3","JR"] o ["2","3","4","JR"]
+  duracionTexto    String? // "4 AÑOS", tal cual el documento
+  archivoOrigen    String? // trazabilidad del import
+  notasImportacion String[]     @default([]) // "observaciones" de privilegios.json
+  copiadaDeId      Int? // versión anterior de la que se copió
+  validadaPorId    Int?
+  fechaValidacion  DateTime?
+  creadoEn         DateTime     @default(now())
+  actualizadoEn    DateTime     @updatedAt
+
+  programa    Programa             @relation(fields: [programaId], references: [id])
+  copiadaDe   MatrizPrivilegios?   @relation("MatrizCopia", fields: [copiadaDeId], references: [id])
+  copias      MatrizPrivilegios[]  @relation("MatrizCopia")
+  validadaPor Usuario?             @relation("MatrizValidador", fields: [validadaPorId], references: [id])
+  secciones   SeccionPrivilegios[]
+  fichas      FichaPrivilegios[]
+
+  // La matriz general no depende del ciclo lectivo: una por programa, con versiones
+  @@unique([programaId, version])
+  @@index([estado])
+  @@map("matriz_privilegios")
+}
+
+model SeccionPrivilegios {
+  id       Int    @id @default(autoincrement())
+  matrizId Int
+  titulo   String // "Privilegios Generales", "Privilegios Específicos", ...
+  orden    Int
+
+  matriz      MatrizPrivilegios @relation(fields: [matrizId], references: [id], onDelete: Cascade)
+  privilegios Privilegio[]
+
+  @@index([matrizId, orden])
+  @@map("seccion_privilegios")
+}
+
+model Privilegio {
+  id        Int     @id @default(autoincrement())
+  seccionId Int
+  texto     String // textual del documento oficial, no se modifica en el import
+  subgrupo  String? // ej. "Cirugías de baja complejidad"
+  orden     Int
+
+  seccion SeccionPrivilegios @relation(fields: [seccionId], references: [id], onDelete: Cascade)
+  niveles NivelPrivilegio[]
+
+  @@index([seccionId, orden])
+  @@map("privilegio")
+}
+
+model NivelPrivilegio {
+  id           Int    @id @default(autoincrement())
+  privilegioId Int
+  anio         String // "1".."n" | "JR"
+  valor        String // "1".."4", rango ("2-3", "3 y 4", "1, 2 y 3") o "-" (no aplica)
+
+  privilegio Privilegio @relation(fields: [privilegioId], references: [id], onDelete: Cascade)
+
+  @@unique([privilegioId, anio])
+  @@map("nivel_privilegio")
+}
+
+model FichaPrivilegios {
+  id                  Int         @id @default(autoincrement())
+  inscripcionId       Int
+  cicloId             Int
+  anioCursado         String
+  matrizOrigenId      Int // en R1 con programa base: la matriz del programa base
+  version             Int         @default(1)
+  estado              EstadoFicha @default(PENDIENTE_FIRMA)
+  reemplazaAId        Int?        @unique
+  creadaPorId         Int? // null = generada automáticamente al validar la matriz
+  motivoCambio        String? // obligatorio en versiones personalizadas
+  aceptoTerminos      Boolean     @default(false) // "Leí y acepto los privilegios asignados para mi año"
+  comentarioResidente String?
+  fechaFirma          DateTime?
+  creadoEn            DateTime    @default(now())
+
+  inscripcion    Inscripcion            @relation(fields: [inscripcionId], references: [id])
+  ciclo          CicloLectivo           @relation(fields: [cicloId], references: [id])
+  matrizOrigen   MatrizPrivilegios      @relation(fields: [matrizOrigenId], references: [id])
+  creadaPor      Usuario?               @relation("FichaCreador", fields: [creadaPorId], references: [id])
+  reemplazaA     FichaPrivilegios?      @relation("FichaReemplazo", fields: [reemplazaAId], references: [id])
+  reemplazadaPor FichaPrivilegios?      @relation("FichaReemplazo")
+  items          ItemFichaPrivilegios[]
+
+  @@unique([inscripcionId, cicloId, version])
+  @@index([estado])
+  @@map("ficha_privilegios")
+}
+
+// Copia fija (snapshot), sin referencia viva a la matriz.
+model ItemFichaPrivilegios {
+  id           Int     @id @default(autoincrement())
+  fichaId      Int
+  seccion      String
+  subgrupo     String?
+  texto        String
+  nivel        String
+  nivelGeneral String // valor de la matriz general, para resaltar diferencias
+  modificado   Boolean @default(false)
+  orden        Int
+
+  ficha FichaPrivilegios @relation(fields: [fichaId], references: [id], onDelete: Cascade)
+
+  @@index([fichaId, orden])
+  @@map("item_ficha_privilegios")
+}
+
+// -----------------------------------------------------------------------------
+// Correos (demo) y auditoría
+// -----------------------------------------------------------------------------
+
+// Bandeja "Correos enviados (demo)". La implementación SMTP también deja copia acá.
+model CorreoEnviado {
+  id          Int      @id @default(autoincrement())
+  usuarioId   Int?
+  para        String
+  asunto      String
+  cuerpoTexto String
+  cuerpoHtml  String?
+  enlace      String? // link de activación/recuperación, clickeable en la pantalla de admin
+  transporte  String // "DEMO" | "SMTP"
+  creadoEn    DateTime @default(now())
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([creadoEn])
+  @@map("correo_enviado")
+}
+
+// Recordatorios que Docencia envía a los residentes desde la pantalla Avisos.
+model Aviso {
+  id           Int       @id @default(autoincrement())
+  tipo         TipoAviso
+  usuarioId    Int
+  enviadoPorId Int
+  fecha        DateTime  @default(now())
+  detalle      String? // ej. "2 evaluaciones (Turno Noviembre 2026)"
+
+  usuario    Usuario @relation("AvisoDestinatario", fields: [usuarioId], references: [id])
+  enviadoPor Usuario @relation("AvisoEmisor", fields: [enviadoPorId], references: [id])
+
+  @@index([tipo, usuarioId, fecha])
+  @@index([fecha])
+  @@map("aviso")
+}
+
+model Auditoria {
+  id        BigInt   @id @default(autoincrement())
+  usuarioId Int?
+  rolActivo Rol?
+  accion    String // "USUARIO_ALTA", "REGISTRO_VALIDADO", "EVALUACION_REABIERTA", "DATO_SENSIBLE_CONSULTADO", ...
+  entidad   String
+  entidadId String?
+  detalle   Json?
+  ip        String?
+  fecha     DateTime @default(now())
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+
+  @@index([entidad, entidadId])
+  @@index([usuarioId, fecha])
+  @@index([fecha])
+  @@map("auditoria")
+}

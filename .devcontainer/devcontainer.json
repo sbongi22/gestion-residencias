@@ -1,0 +1,27 @@
+// Configuración para abrir el proyecto en GitHub Codespaces (o en un Dev Container de VS Code).
+// Una sola máquina Debian con Node.js 24 (feature oficial) y PostgreSQL instalado por preparar.sh.
+{
+  "name": "Sistema de residencias",
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
+  },
+  "containerEnv": { "NG_CLI_ANALYTICS": "false" },
+  "forwardPorts": [4200, 3000],
+  "portsAttributes": {
+    "4200": { "label": "Sistema (web)", "onAutoForward": "notify" },
+    "3000": { "label": "API", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "bash .devcontainer/preparar.sh",
+  "postStartCommand": "bash .devcontainer/iniciar-base.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "angular.ng-template",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "Prisma.prisma"
+      ]
+    }
+  }
+}

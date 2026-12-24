@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.angular/
+.env
+backend/src/generated/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+backend/assets/subidos/

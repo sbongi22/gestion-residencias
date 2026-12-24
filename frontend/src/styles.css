@@ -1,0 +1,531 @@
+/* Estilos globales: mobile first, sin librerías de UI. */
+
+:root {
+  --fondo: #f4f5f7;
+  --superficie: #ffffff;
+  --borde: #dcdfe4;
+  --texto: #1d2129;
+  --texto-suave: #5c6470;
+  --acento: #1f4e79;
+  --acento-suave: #e6eef6;
+  --exito: #1e7b45;
+  --peligro: #c62828;
+  --aviso-fondo: #fff4d6;
+  --radio: 8px;
+  --toque: 44px; /* alto mínimo de controles táctiles */
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Arial,
+    sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+img {
+  max-width: 100%;
+}
+
+a {
+  color: var(--acento);
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+/* Visibilidad por tamaño de pantalla */
+@media (min-width: 1024px) {
+  .solo-movil {
+    display: none !important;
+  }
+}
+@media (max-width: 767px) {
+  .solo-escritorio {
+    display: none !important;
+  }
+}
+
+/* Paneles */
+.panel {
+  padding: 1.25rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+/* Botones */
+.boton,
+.boton-secundario,
+.boton-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: var(--toque);
+  padding: 0 1rem;
+  border-radius: var(--radio);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.boton {
+  border: 1px solid var(--acento);
+  background: var(--acento);
+  color: #fff;
+}
+.boton-secundario {
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+}
+.boton-icono {
+  min-width: var(--toque);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Formularios: una columna en celular, inputs cómodos al tacto */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+}
+.campo label {
+  font-weight: 600;
+}
+input,
+select,
+textarea {
+  min-height: var(--toque);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font: inherit;
+  background: var(--superficie);
+}
+textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+/* Los desplegables con textos largos (nombres de programa) no deben ensanchar la página */
+select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.filtros > *,
+.columnas > *,
+.campo > * {
+  min-width: 0;
+}
+
+/*
+ * Tablas largas: en celular cada fila se muestra como tarjeta.
+ * Cada <td> lleva data-etiqueta="Nombre de la columna".
+ */
+.tabla-responsive {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tabla-responsive thead {
+  display: none;
+}
+.tabla-responsive tr {
+  display: block;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+.tabla-responsive td {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+}
+.tabla-responsive td::before {
+  content: attr(data-etiqueta);
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+@media (min-width: 768px) {
+  .tabla-responsive {
+    background: var(--superficie);
+    border: 1px solid var(--borde);
+  }
+  .tabla-responsive thead {
+    display: table-header-group;
+  }
+  .tabla-responsive tr {
+    display: table-row;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+  }
+  .tabla-responsive th,
+  .tabla-responsive td {
+    display: table-cell;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--borde);
+    text-align: left;
+  }
+  .tabla-responsive td::before {
+    content: none;
+  }
+}
+/* Tablets y notebooks chicas: celdas más compactas para que entren todas las columnas */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .tabla-responsive th,
+  .tabla-responsive td {
+    padding: 0.5rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* ---------- Componentes de uso general ---------- */
+
+.ancho {
+  width: 100%;
+}
+.aviso {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radio);
+  background: var(--aviso-fondo);
+}
+.exito {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radio);
+  background: #e3f3e9;
+  color: var(--exito);
+}
+.mensaje-error {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radio);
+  background: #fdecea;
+  color: var(--peligro);
+}
+.error-campo {
+  color: var(--peligro);
+  font-size: 0.85rem;
+}
+.ayuda-campo {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+.vacio {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--texto-suave);
+}
+.texto-suave {
+  color: var(--texto-suave);
+}
+
+/* Pantallas de acceso (login, recuperar, activar) */
+.acceso {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.acceso .panel {
+  width: min(100%, 400px);
+}
+.acceso-logo {
+  display: block;
+  height: 56px;
+  margin: 0 auto 0.5rem;
+}
+.acceso h1 {
+  margin: 0.5rem 0 0.25rem;
+  text-align: center;
+  font-size: 1.3rem;
+}
+.acceso-subtitulo {
+  margin-top: 0;
+  text-align: center;
+  color: var(--texto-suave);
+}
+.acceso-enlace {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+}
+
+/* Demo pública en el login */
+.demo-ingreso {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--borde);
+}
+.demo-ingreso h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+.demo-ingreso p {
+  margin: 0 0 0.75rem;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+.demo-ingreso ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-ingreso button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.demo-ingreso small {
+  color: var(--texto-suave);
+}
+
+/* Inicio */
+.grilla-tarjetas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* Páginas de administración */
+.encabezado-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.encabezado-pagina h1 {
+  margin: 0;
+}
+.volver {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  text-decoration: none;
+}
+.filtros {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  color: var(--texto-suave);
+}
+.estado {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--fondo);
+  white-space: nowrap;
+}
+.estado-ok {
+  background: #e3f3e9;
+  color: var(--exito);
+}
+.estado-pendiente {
+  background: var(--aviso-fondo);
+  color: #8a5a00;
+}
+.estado-inactivo {
+  background: #eceff3;
+  color: var(--texto-suave);
+}
+.estado-peligro {
+  background: #fdecea;
+  color: var(--peligro);
+}
+
+/* Formularios en grilla: una columna en celular, dos en escritorio */
+.formulario fieldset {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.formulario legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+.columnas {
+  display: grid;
+  grid-template-columns: 1fr;
+  column-gap: 1rem;
+}
+.casillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+.casilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--toque);
+  font-weight: 400;
+}
+.casilla input {
+  min-height: auto;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* Fichas de detalle */
+.datos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+.datos dt {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.datos dd {
+  margin: 0;
+  font-weight: 500;
+}
+.seccion {
+  margin-top: 1.5rem;
+}
+.seccion h2 {
+  font-size: 1.1rem;
+}
+
+/* Diálogo simple (dialog nativo) */
+dialog {
+  width: min(100% - 2rem, 460px);
+  padding: 1.25rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+dialog h2 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
+@media (min-width: 560px) {
+  .grilla-tarjetas {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 768px) {
+  .filtros {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+  .columnas {
+    grid-template-columns: 1fr 1fr;
+  }
+  .datos {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 1200px) {
+  .grilla-tarjetas {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .datos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Filtros rápidos (chips) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.chip {
+  min-height: var(--toque);
+  padding: 0 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+}
+.chip.activo {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: #fff;
+}
+
+/* Texto solo para lectores de pantalla */
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .filtros-4 {
+    grid-template-columns: 2fr 1.5fr 1fr 1fr;
+  }
+}

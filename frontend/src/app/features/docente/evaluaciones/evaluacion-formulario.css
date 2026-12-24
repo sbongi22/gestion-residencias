@@ -1,0 +1,100 @@
+.subtitulo {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.criterios {
+  margin: 1rem 0;
+}
+.criterio {
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.criterio.respondido {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+.criterio .encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--toque);
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+}
+.titulo {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.elegida,
+.sin-responder {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.elegida {
+  color: var(--acento);
+}
+.sin-responder {
+  color: var(--texto-suave);
+}
+.cuerpo {
+  padding: 0 0.75rem 0.75rem;
+}
+.descripcion {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+.cuerpo select {
+  width: 100%;
+}
+.texto-opcion {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--acento);
+  background: var(--superficie);
+  font-size: 0.9rem;
+}
+.barra-envio {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 1rem -0.5rem 0;
+  padding: 0.75rem 0.5rem;
+  border-top: 1px solid var(--borde);
+  background: var(--fondo);
+}
+.puntaje {
+  display: grid;
+  font-size: 1.05rem;
+}
+.botones-envio {
+  flex-wrap: nowrap;
+}
+@media (max-width: 600px) {
+  .barra-envio {
+    padding: 0.5rem;
+  }
+  .puntaje {
+    font-size: 0.95rem;
+  }
+  .botones-envio {
+    width: 100%;
+  }
+  .botones-envio button {
+    flex: 1;
+    padding: 0 0.5rem;
+  }
+}

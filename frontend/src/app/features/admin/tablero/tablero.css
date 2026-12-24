@@ -1,0 +1,118 @@
+/* Tonos de cada grupo: evaluaciones (azul) y privilegios (verde) */
+:host {
+  --tono-evaluaciones: #eaf2fb;
+  --tono-privilegios: #e9f5ec;
+}
+
+.selector-turno {
+  width: 100%;
+}
+.indicadores {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.grupo {
+  padding: 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+.grupo h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+.grupo-evaluaciones {
+  background: var(--tono-evaluaciones);
+}
+.grupo-privilegios {
+  background: var(--tono-privilegios);
+}
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+}
+.indicador {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--superficie);
+  color: inherit;
+  text-decoration: none;
+}
+.indicador strong {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.indicador span {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+.indicador.con-pendientes strong,
+.numero-pendiente {
+  color: #8a5a00;
+}
+.numero-pendiente {
+  font-weight: 700;
+}
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0 0.75rem;
+}
+.docentes {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.recordar {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.no-aplica {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+.tabla-tablero .col-evaluaciones {
+  background: var(--tono-evaluaciones);
+}
+.tabla-tablero .col-privilegios {
+  background: var(--tono-privilegios);
+}
+/* En celular la fila de grupos del encabezado no se usa (cada dato tiene su etiqueta) */
+.fila-grupos {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .selector-turno {
+    width: auto;
+    min-width: 18rem;
+  }
+  .indicadores {
+    grid-template-columns: 3fr 1fr 2fr;
+  }
+  .fila-grupos {
+    display: table-row;
+  }
+  .tabla-tablero td:not(:first-child),
+  .tabla-tablero th:not(:first-child) {
+    text-align: center;
+  }
+  .tabla-tablero th {
+    font-size: 0.8rem;
+  }
+  .tabla-tablero .fila-grupos th {
+    font-size: 0.85rem;
+  }
+}

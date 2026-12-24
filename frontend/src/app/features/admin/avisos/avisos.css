@@ -1,0 +1,82 @@
+.grupo-titulo {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+.tipos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+.tipo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 0.9rem;
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tipo.activo {
+  border-color: var(--acento);
+  box-shadow: inset 0 0 0 1px var(--acento);
+}
+.cantidad {
+  grid-row: span 2;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--acento-suave);
+  color: var(--acento);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.titulo {
+  font-weight: 600;
+}
+.descripcion {
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+.avisado {
+  opacity: 0.6;
+}
+.enviar {
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+td input[type='checkbox'],
+th input[type='checkbox'] {
+  min-height: auto;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+@media (min-width: 768px) {
+  .tipos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.filtros-avisos {
+  margin-bottom: 0.75rem;
+}
+@media (min-width: 768px) {
+  .filtros-avisos {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+
+.todos {
+  margin-bottom: 0.5rem;
+}
+
+.persona {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

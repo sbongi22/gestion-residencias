@@ -1,0 +1,96 @@
+<header class="encabezado">
+  <button
+    type="button"
+    class="boton-icono solo-movil"
+    (click)="alternarMenu()"
+    [attr.aria-expanded]="menuAbierto()"
+    aria-controls="menu-lateral"
+    aria-label="Abrir menú"
+  >
+    <app-icono [nombre]="menuAbierto() ? 'cerrar' : 'menu'" />
+  </button>
+
+  <a routerLink="/inicio" class="marca">
+    <img src="assets/logo.png" alt="Hospital Universitario Demo" />
+    <span class="nombre-sistema">Residencias</span>
+  </a>
+
+  <div class="usuario">
+    <div class="datos-usuario">
+      <strong>{{ sesion.nombreVisible() }}</strong>
+      <app-selector-programa />
+    </div>
+
+    @if (sesion.tieneVariosRoles()) {
+      <div class="selector-rol" role="group" aria-label="Ver como">
+        <span class="solo-escritorio">Ver como:</span>
+        @for (rol of sesion.usuario()?.roles; track rol) {
+          <button
+            type="button"
+            [class.activo]="rol === sesion.rolActivo()"
+            [attr.aria-pressed]="rol === sesion.rolActivo()"
+            (click)="cambiarRol(rol)"
+          >
+            {{ etiquetaRol[rol] }}
+          </button>
+        }
+      </div>
+    } @else if (sesion.rolActivo(); as rol) {
+      <span class="rol-unico">{{ etiquetaRol[rol] }}</span>
+    }
+    <button
+      type="button"
+      class="boton-icono"
+      (click)="salir()"
+      aria-label="Cerrar sesión"
+      title="Cerrar sesión"
+    >
+      <app-icono nombre="salir" />
+    </button>
+  </div>
+</header>
+
+@if (demo.usuarios().length) {
+  <div class="barra-demo">
+    <span class="solo-escritorio">Demo con datos ficticios.</span>
+    <label for="usuario-demo">Entrar como</label>
+    <select id="usuario-demo" (change)="entrarComo($event)" [disabled]="cambiando()">
+      <option value="" selected>{{ cambiando() ? 'Ingresando…' : 'Elegí una persona…' }}</option>
+      @for (u of demo.usuarios(); track u.documento) {
+        <option [value]="u.documento">{{ u.nombre }} · {{ u.perfil }}</option>
+      }
+    </select>
+  </div>
+}
+
+<div class="cuerpo">
+  @if (menuAbierto()) {
+    <div class="velo solo-movil" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
+  }
+
+  <nav id="menu-lateral" class="menu" [class.abierto]="menuAbierto()" aria-label="Menú principal">
+    <div class="menu-usuario solo-movil">
+      <strong>{{ sesion.nombreVisible() }}</strong>
+      <app-selector-programa />
+    </div>
+    <a routerLink="/inicio" routerLinkActive="activo">
+      <app-icono nombre="home" [tamanio]="20" /> Inicio
+    </a>
+    @for (m of modulos(); track m.ruta) {
+      <a [routerLink]="['/', m.ruta]" routerLinkActive="activo">
+        <app-icono [nombre]="m.icono" [tamanio]="20" /> {{ m.titulo }}
+      </a>
+    }
+  </nav>
+
+  <main class="contenido">
+    <router-outlet />
+  </main>
+</div>
+
+<footer class="pie">
+  <span>Gestión de Residencias · proyecto de portfolio con datos ficticios</span>
+  <span class="estado-api" [attr.data-estado]="estadoApi()">
+    API: {{ estadoApi() ?? 'consultando…' }}
+  </span>
+</footer>

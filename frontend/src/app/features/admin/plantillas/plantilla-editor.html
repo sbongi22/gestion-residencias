@@ -1,0 +1,401 @@
+<a routerLink="/plantillas" class="volver">← Plantillas de registro</a>
+
+@if (estado(); as e) {
+  @let p = original()!;
+  <div class="encabezado-pagina">
+    <h1>{{ p.nombre }}</h1>
+    <div class="acciones acciones-editor">
+      @if (sinGuardar()) {
+        <span class="estado estado-pendiente">Cambios sin guardar</span>
+        <button class="boton-secundario" (click)="descartar()">Descartar</button>
+      }
+      <button class="boton" (click)="guardar()" [disabled]="guardando() || !sinGuardar()">
+        {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+
+  @if (p.cantidadRegistros > 0) {
+    <p class="aviso">
+      Esta plantilla tiene {{ p.cantidadRegistros }} registros cargados. Los cambios no los afectan:
+      un campo que se quita se desactiva y se sigue mostrando e imprimiendo en los registros que lo
+      usaron.
+    </p>
+  }
+  @if (mensaje()) {
+    <p class="exito" role="status">{{ mensaje() }}</p>
+  }
+  @if (errores().length > 0) {
+    <div class="mensaje-error" role="alert">
+      @for (er of errores(); track $index) {
+        <div>{{ er }}</div>
+      }
+    </div>
+  }
+
+  <div class="chips" role="tablist">
+    <button
+      class="chip"
+      role="tab"
+      [class.activo]="pestania() === 'estructura'"
+      (click)="pestania.set('estructura')"
+    >
+      Estructura
+    </button>
+    <button
+      class="chip"
+      role="tab"
+      [class.activo]="pestania() === 'vista'"
+      (click)="pestania.set('vista')"
+    >
+      Vista previa
+    </button>
+    <button
+      class="chip"
+      role="tab"
+      [class.activo]="pestania() === 'programas'"
+      (click)="pestania.set('programas')"
+    >
+      Vincular programa ({{ p.esGeneral ? 'por defecto' : p.programas.length }})
+    </button>
+  </div>
+
+  @switch (pestania()) {
+    @case ('estructura') {
+      <div class="formulario">
+        <fieldset>
+          <legend>Datos de la plantilla</legend>
+          <div class="campo">
+            <label for="nombre">Nombre *</label>
+            <input
+              id="nombre"
+              [value]="e.nombre"
+              (input)="cambiarDato('nombre', $any($event.target).value)"
+            />
+          </div>
+          <div class="campo">
+            <label for="descripcion">Descripción</label>
+            <input
+              id="descripcion"
+              [value]="e.descripcion"
+              (input)="cambiarDato('descripcion', $any($event.target).value)"
+            />
+          </div>
+        </fieldset>
+
+        @for (s of e.secciones; track s.uid; let i = $index, primera = $first, ultima = $last) {
+          <section class="seccion-editor" [class.inactiva]="s.activa === false">
+            <div class="cabecera-seccion">
+              <input
+                class="titulo-seccion"
+                [attr.aria-label]="'Título de la sección ' + (i + 1)"
+                [value]="s.titulo"
+                (input)="tituloSeccion(i, $any($event.target).value)"
+              />
+              <div class="botonera">
+                <button
+                  class="boton-icono"
+                  title="Subir sección"
+                  (click)="moverSeccion(i, -1)"
+                  [disabled]="primera"
+                >
+                  ↑
+                </button>
+                <button
+                  class="boton-icono"
+                  title="Bajar sección"
+                  (click)="moverSeccion(i, 1)"
+                  [disabled]="ultima"
+                >
+                  ↓
+                </button>
+                <button
+                  class="boton-icono"
+                  title="Quitar sección"
+                  (click)="quitarSeccion(i)"
+                  [disabled]="!seccionQuitable(s)"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <ul class="campos">
+              @for (c of s.campos; track c.uid; let j = $index, pc = $first, uc = $last) {
+                <li
+                  class="campo-editor"
+                  [class.inactivo]="!c.activo"
+                  [class.abierto]="expandido() === c.uid"
+                >
+                  <div class="resumen-campo">
+                    <button
+                      class="titulo-campo"
+                      (click)="alternarExpandido(c.uid)"
+                      [attr.aria-expanded]="expandido() === c.uid"
+                    >
+                      <strong>{{ c.etiqueta || '(sin etiqueta)' }}</strong>
+                      <span class="meta">
+                        {{ etiquetaTipo[c.tipo] }}
+                        @if (c.obligatorio) {
+                          · obligatorio
+                        }
+                        @if (c.sensible) {
+                          · sensible
+                        }
+                        @if (c.condicionClave) {
+                          · {{ descripcionCondicion(c) }}
+                        }
+                        @if (!c.activo) {
+                          · desactivado
+                        }
+                      </span>
+                    </button>
+                    <div class="botonera">
+                      <button
+                        class="boton-icono"
+                        title="Subir"
+                        (click)="moverCampo(i, j, -1)"
+                        [disabled]="pc"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        class="boton-icono"
+                        title="Bajar"
+                        (click)="moverCampo(i, j, 1)"
+                        [disabled]="uc"
+                      >
+                        ↓
+                      </button>
+                      @if (c.activo) {
+                        <button
+                          class="boton-icono"
+                          [title]="c.tieneValores ? 'Desactivar (tiene registros)' : 'Quitar'"
+                          (click)="quitarCampo(i, j)"
+                        >
+                          ✕
+                        </button>
+                      } @else {
+                        <button class="boton-secundario boton-chico" (click)="reactivar(c.uid)">
+                          Reactivar
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  @if (expandido() === c.uid) {
+                    <div class="detalle-campo">
+                      <div class="columnas">
+                        <div class="campo">
+                          <label [for]="'et-' + c.uid">Etiqueta *</label>
+                          <input
+                            [id]="'et-' + c.uid"
+                            [value]="c.etiqueta"
+                            (input)="cambiarCampo(c.uid, 'etiqueta', $any($event.target).value)"
+                          />
+                        </div>
+                        <div class="campo">
+                          <label [for]="'tipo-' + c.uid">Tipo</label>
+                          <select
+                            [id]="'tipo-' + c.uid"
+                            [disabled]="!!c.tieneValores"
+                            (change)="cambiarCampo(c.uid, 'tipo', $any($event.target).value)"
+                          >
+                            @for (t of tipos; track t) {
+                              <option [value]="t" [selected]="c.tipo === t">
+                                {{ etiquetaTipo[t] }}
+                              </option>
+                            }
+                          </select>
+                          @if (c.tieneValores) {
+                            <span class="ayuda-campo"
+                              >Tiene registros: el tipo no se puede cambiar.</span
+                            >
+                          }
+                        </div>
+                      </div>
+
+                      @if (c.tipo === 'DESPLEGABLE') {
+                        <div class="campo">
+                          <label [for]="'op-' + c.uid">Opciones (una por línea) *</label>
+                          <textarea
+                            [id]="'op-' + c.uid"
+                            rows="4"
+                            [value]="textoOpciones(c)"
+                            (change)="cambiarOpciones(c.uid, $any($event.target).value)"
+                          ></textarea>
+                        </div>
+                      }
+
+                      <div class="campo">
+                        <label [for]="'ay-' + c.uid">Texto de ayuda (ícono "?")</label>
+                        <input
+                          [id]="'ay-' + c.uid"
+                          [value]="c.ayuda ?? ''"
+                          (input)="cambiarCampo(c.uid, 'ayuda', $any($event.target).value || null)"
+                        />
+                      </div>
+
+                      <div class="casillas">
+                        <label class="casilla">
+                          <input
+                            type="checkbox"
+                            [checked]="c.obligatorio"
+                            (change)="
+                              cambiarCampo(c.uid, 'obligatorio', $any($event.target).checked)
+                            "
+                          />
+                          Obligatorio
+                        </label>
+                        <label class="casilla">
+                          <input
+                            type="checkbox"
+                            [checked]="c.esProcedimiento"
+                            (change)="
+                              cambiarCampo(c.uid, 'esProcedimiento', $any($event.target).checked)
+                            "
+                          />
+                          Cuenta como procedimiento
+                        </label>
+                        <label class="casilla">
+                          <input
+                            type="checkbox"
+                            [checked]="c.sensible"
+                            (change)="cambiarCampo(c.uid, 'sensible', $any($event.target).checked)"
+                          />
+                          Dato sensible (paciente)
+                        </label>
+                      </div>
+
+                      <div class="condicion">
+                        <div class="campo">
+                          <label [for]="'cond-' + c.uid">Se muestra</label>
+                          <select
+                            [id]="'cond-' + c.uid"
+                            (change)="cambiarCondicion(c.uid, $any($event.target).value)"
+                          >
+                            <option value="" [selected]="!c.condicionClave">Siempre</option>
+                            @for (x of candidatosCondicion(c); track x.uid) {
+                              <option [value]="x.clave" [selected]="c.condicionClave === x.clave">
+                                Solo si "{{ x.etiqueta }}" es…
+                              </option>
+                            }
+                          </select>
+                        </div>
+                        @if (campoPorClave(c.condicionClave); as padre) {
+                          <div class="casillas">
+                            @for (v of valoresPosibles(padre); track v) {
+                              <label class="casilla">
+                                <input
+                                  type="checkbox"
+                                  [checked]="c.condicionValores.includes(v)"
+                                  (change)="alternarValorCondicion(c.uid, v)"
+                                />
+                                {{ v === 'SI' ? 'Sí' : v === 'NO' ? 'No' : v }}
+                              </label>
+                            }
+                          </div>
+                        }
+                      </div>
+
+                      <div class="campo">
+                        <label [for]="'cl-' + c.uid">Clave interna</label>
+                        <input
+                          [id]="'cl-' + c.uid"
+                          [value]="c.clave"
+                          [disabled]="!!c.id"
+                          (input)="cambiarCampo(c.uid, 'clave', $any($event.target).value)"
+                        />
+                        <span class="ayuda-campo"
+                          >Se genera sola; no cambia después de guardar.</span
+                        >
+                      </div>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+
+            <div class="agregar">
+              <label class="solo-lectores" [for]="'nuevo-' + s.uid">Tipo del campo nuevo</label>
+              <select
+                [id]="'nuevo-' + s.uid"
+                (change)="elegirTipoNuevo(s.uid, $any($event.target).value)"
+              >
+                @for (t of tipos; track t) {
+                  <option [value]="t" [selected]="t === tipoNuevo(s.uid)">
+                    {{ etiquetaTipo[t] }}
+                  </option>
+                }
+              </select>
+              <button class="boton-secundario" (click)="agregarCampo(i, tipoNuevo(s.uid))">
+                + Agregar campo
+              </button>
+            </div>
+          </section>
+        }
+
+        <button class="boton-secundario" (click)="agregarSeccion()">+ Agregar sección</button>
+      </div>
+    }
+
+    @case ('vista') {
+      <p class="texto-suave">
+        Así ve el formulario el residente. Probá los desplegables para ver las condiciones.
+      </p>
+      @if (vista(); as v) {
+        <div class="vista-previa">
+          <app-formulario-dinamico [plantilla]="v" [(valores)]="valoresPrueba" />
+        </div>
+      }
+    }
+
+    @case ('programas') {
+      @if (p.esGeneral) {
+        <p class="aviso">
+          La plantilla General se usa sola en todos los programas que no tienen una plantilla
+          propia. Para cambiar la de un programa, asignale otra plantilla desde esa plantilla.
+        </p>
+      } @else {
+        <p class="texto-suave">
+          Elegí los programas que usan esta plantilla. Los que destildes vuelven a la General.
+        </p>
+        <div class="filtros">
+          <input
+            type="search"
+            placeholder="Buscar programa"
+            aria-label="Buscar programa"
+            [value]="filtroPrograma()"
+            (input)="filtroPrograma.set($any($event.target).value)"
+          />
+        </div>
+        <ul class="lista-programas panel">
+          @for (prog of programasFiltrados(); track prog.id) {
+            <li>
+              <label class="casilla">
+                <input
+                  type="checkbox"
+                  [checked]="elegidos().has(prog.id)"
+                  (change)="alternarPrograma(prog.id)"
+                />
+                {{ prog.nombre }}
+                @if (plantillaActualDe(prog.id); as actual) {
+                  <span class="ayuda-campo">(hoy: {{ actual }})</span>
+                }
+              </label>
+            </li>
+          }
+        </ul>
+        <div class="acciones">
+          <button class="boton" (click)="guardarProgramas()" [disabled]="guardando()">
+            Guardar asignación
+          </button>
+        </div>
+      }
+    }
+  }
+} @else if (errorCarga() && !estado()) {
+  <p class="mensaje-error">{{ errorCarga() }}</p>
+} @else {
+  <p class="texto-suave">Cargando…</p>
+}

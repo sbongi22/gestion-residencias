@@ -1,0 +1,109 @@
+.seccion-editor {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.seccion-editor.inactiva {
+  opacity: 0.7;
+}
+.cabecera-seccion,
+.resumen-campo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.titulo-seccion {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  font-weight: 600;
+}
+.botonera {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+}
+.campos {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+.campo-editor {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  margin-bottom: 0.5rem;
+  background: var(--fondo);
+}
+.campo-editor.abierto {
+  background: var(--superficie);
+  border-color: var(--acento);
+}
+.campo-editor.inactivo .titulo-campo {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+.titulo-campo {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--toque);
+  padding: 0.5rem 0.75rem;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.titulo-campo strong {
+  display: block;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.meta {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.resumen-campo .botonera {
+  padding-right: 0.5rem;
+}
+.detalle-campo {
+  padding: 0 0.75rem 0.75rem;
+}
+.condicion {
+  margin: 0.5rem 0;
+}
+.agregar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.agregar select {
+  flex: 1;
+  min-width: 10rem;
+}
+.boton-chico {
+  min-height: 36px;
+  padding: 0 0.6rem;
+}
+.vista-previa {
+  max-width: 760px;
+}
+.lista-programas {
+  max-height: 24rem;
+  overflow: auto;
+  margin: 0 0 1rem;
+  padding: 0.5rem 1rem;
+  list-style: none;
+}
+.acciones-editor {
+  align-items: center;
+}
+@media (max-width: 480px) {
+  .botonera .boton-icono {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+  }
+}

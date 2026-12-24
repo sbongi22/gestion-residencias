@@ -1,0 +1,189 @@
+<a routerLink="/usuarios" class="volver">← Usuarios</a>
+<h1>Importar nómina de residentes</h1>
+
+@if (resultado(); as r) {
+  <div class="panel">
+    <p class="exito" style="margin-top: 0">
+      Se crearon {{ r.creados }} {{ r.creados === 1 ? 'residente' : 'residentes' }} con su programa.
+    </p>
+    <p>
+      Todavía no recibieron ningún correo. Para que activen su cuenta, mandales el aviso desde
+      <a routerLink="/avisos">Avisos → Activar cuenta</a>.
+    </p>
+    <div class="acciones">
+      <a routerLink="/avisos" class="boton">Ir a Avisos</a>
+      <button class="boton-secundario" (click)="reiniciar()">Importar otro archivo</button>
+    </div>
+  </div>
+} @else {
+  <section class="panel pasos">
+    <h2>1. Archivo</h2>
+    <p class="texto-suave">
+      Guardá la nómina de Excel como CSV, o copiá las filas (con los encabezados) y pegalas abajo.
+      Columnas:
+      <strong>{{ encabezados.join(' · ') }}</strong>. El cargo va como R1…R4 o JR en residencias y
+      1°, 2°, 3° en fellowships; el nombre como "Apellido, Nombre"; el género como F o M.
+    </p>
+    <div class="acciones">
+      <label class="boton">
+        Elegir archivo CSV
+        <input type="file" accept=".csv,.txt,text/csv" (change)="elegirArchivo($event)" hidden />
+      </label>
+      <button class="boton-secundario" type="button" (click)="descargarPlantilla()">
+        Descargar plantilla
+      </button>
+    </div>
+    <details>
+      <summary>O pegar desde Excel</summary>
+      <textarea #pegado rows="5" aria-label="Filas pegadas desde Excel"></textarea>
+      <button class="boton-secundario" type="button" (click)="pegar(pegado.value)">
+        Analizar lo pegado
+      </button>
+    </details>
+    @if (nombreArchivo()) {
+      <p class="texto-suave">
+        Archivo: <strong>{{ nombreArchivo() }}</strong>
+      </p>
+    }
+  </section>
+
+  @if (error()) {
+    <p class="mensaje-error" role="alert">{{ error() }}</p>
+  }
+  @if (ocupado() && !analisis()) {
+    <p class="texto-suave">Analizando…</p>
+  }
+
+  @if (analisis(); as a) {
+    @for (e of a.erroresGenerales; track e) {
+      <p class="mensaje-error" role="alert">{{ e }}</p>
+    }
+
+    @if (a.erroresGenerales.length === 0) {
+      @if (a.especialidadesPendientes.length > 0) {
+        <section class="panel pasos">
+          <h2>2. Especialidades a revisar</h2>
+          <p class="texto-suave">
+            Estas especialidades no coinciden exactamente con un programa. Elegí a cuál corresponde
+            cada una: se aplica a todas sus filas.
+          </p>
+          @for (p of a.especialidadesPendientes; track p.clave) {
+            <div class="campo">
+              <label [for]="'esp-' + $index">
+                "{{ p.texto }}" — {{ p.filas }} {{ p.filas === 1 ? 'fila' : 'filas' }}
+                {{ p.motivo === 'AMBIGUA' ? '(coincide con más de un programa)' : '' }}
+              </label>
+              <select [id]="'esp-' + $index" (change)="asignar(p.clave, $any($event.target).value)">
+                <option value="">Elegí el programa…</option>
+                @for (o of opciones(p); track o.id) {
+                  <option [value]="o.id" [selected]="mapeo()[p.clave] === o.id">
+                    {{ o.nombre }}
+                  </option>
+                }
+              </select>
+            </div>
+          }
+        </section>
+      }
+
+      <section class="pasos">
+        <h2>{{ a.especialidadesPendientes.length > 0 ? '3' : '2' }}. Vista previa</h2>
+        <p class="texto-suave">
+          Las fechas de inicio y de fin se calculan con el cargo y el ciclo lectivo activo ({{
+            a.ciclo
+          }}). Todavía no se guardó nada.
+        </p>
+
+        <div class="filtros-estado" role="group" aria-label="Filtrar filas">
+          <button type="button" [class.activo]="filtro() === 'TODAS'" (click)="filtro.set('TODAS')">
+            Todas ({{ a.resumen.total }})
+          </button>
+          <button type="button" [class.activo]="filtro() === 'LISTA'" (click)="filtro.set('LISTA')">
+            Listas ({{ a.resumen.listas }})
+          </button>
+          <button type="button" [class.activo]="filtro() === 'ERROR'" (click)="filtro.set('ERROR')">
+            Con error ({{ a.resumen.conError }})
+          </button>
+          <button
+            type="button"
+            [class.activo]="filtro() === 'EXISTENTE'"
+            (click)="filtro.set('EXISTENTE')"
+          >
+            Ya existen ({{ a.resumen.existentes }})
+          </button>
+        </div>
+
+        <table class="tabla-responsive">
+          <thead>
+            <tr>
+              <th>Línea</th>
+              <th>Apellido y nombre</th>
+              <th>DNI</th>
+              <th>Programa</th>
+              <th>Período</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of filasVisibles(); track f.linea) {
+              <tr>
+                <td data-etiqueta="Línea">{{ f.linea }}</td>
+                <td data-etiqueta="Nombre">
+                  {{ f.apellidos ?? '—' }}{{ f.nombres ? ', ' + f.nombres : '' }}
+                </td>
+                <td data-etiqueta="DNI">{{ f.documento ?? '—' }}</td>
+                <td data-etiqueta="Programa">
+                  @if (f.programa) {
+                    {{ f.programa.nombre }} — {{ f.etiquetaAnio }}
+                  } @else {
+                    <span class="texto-suave"
+                      >{{ f.especialidad || '—' }} · {{ f.cargo || '—' }}</span
+                    >
+                  }
+                </td>
+                <td data-etiqueta="Período">
+                  @if (f.fechaInicio) {
+                    {{ f.fechaInicio | fecha }} – {{ f.fechaFinPrevista | fecha }}
+                  } @else {
+                    —
+                  }
+                </td>
+                <td data-etiqueta="Estado">
+                  <span [class]="clase(f)">{{ etiquetaEstado(f) }}</span>
+                  @for (e of f.errores; track e) {
+                    <div class="error-campo">{{ e }}</div>
+                  }
+                  @for (w of f.advertencias; track w) {
+                    <div class="ayuda-campo">⚠ {{ w }}</div>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="vacio" colspan="6">No hay filas con ese estado.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <div class="panel confirmar">
+        @if (a.resumen.listas > 0) {
+          <p style="margin-top: 0">
+            Se van a crear <strong>{{ a.resumen.listas }}</strong> residentes con su programa.
+            @if (a.resumen.conError + a.resumen.existentes > 0) {
+              Las otras {{ a.resumen.conError + a.resumen.existentes }} filas se omiten: corregilas
+              en el archivo y volvé a importarlo (las que ya se crearon van a figurar como "Ya
+              existe").
+            }
+          </p>
+        } @else {
+          <p style="margin-top: 0">No hay filas listas para importar.</p>
+        }
+        <button class="boton" (click)="importar()" [disabled]="ocupado() || a.resumen.listas === 0">
+          {{ ocupado() ? 'Procesando…' : 'Importar ' + a.resumen.listas + ' residentes' }}
+        </button>
+      </div>
+    }
+  }
+}
